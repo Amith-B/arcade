@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNAKE 3D — First Person</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#000; overflow:hidden; font-family:'Orbitron',monospace; color:#fff; }
+  #c { display:block; width:100vw; height:100vh; }
+
+  #hud { position:fixed; top:0; left:0; right:0; padding:16px 24px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; z-index:10; }
+  .stat { font-size:11px; letter-spacing:.15em; color:rgba(255,255,255,.5); line-height:1.8; }
+  .stat strong { font-size:22px; font-weight:900; color:#fff; display:block; text-shadow:0 0 20px rgba(80,255,160,.8); }
+
+  #spdwrap { position:fixed; top:16px; left:50%; transform:translateX(-50%); text-align:center; pointer-events:none; z-index:10; }
+  #spdlbl { font-size:8px; letter-spacing:.2em; color:rgba(255,255,255,.4); margin-bottom:5px; }
+  #spdbar { width:120px; height:4px; background:rgba(255,255,255,.1); border-radius:2px; overflow:hidden; }
+  #spdfill { height:100%; width:10%; background:linear-gradient(90deg,#50ffa0,#00ffcc); border-radius:2px; transition:width .5s,background .5s; box-shadow:0 0 8px rgba(80,255,160,.8); }
+
+  #mmwrap { position:fixed; bottom:20px; left:20px; z-index:10; }
+  #mmlbl  { font-size:7px; letter-spacing:.2em; color:rgba(255,255,255,.3); margin-bottom:6px; }
+  #mm     { width:140px; height:140px; border:1px solid rgba(80,255,160,.3); border-radius:4px; background:rgba(0,0,0,.7); box-shadow:0 0 20px rgba(80,255,160,.1); backdrop-filter:blur(8px); }
+
+  #xhair { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:20px; height:20px; pointer-events:none; z-index:10; }
+  #xhair::before,#xhair::after { content:''; position:absolute; background:rgba(255,255,255,.5); border-radius:2px; }
+  #xhair::before { width:2px; height:20px; top:0; left:9px; }
+  #xhair::after  { width:20px; height:2px; top:9px; left:0; }
+
+  #ctrl { position:fixed; bottom:20px; right:20px; font-size:8px; letter-spacing:.1em; color:rgba(255,255,255,.25); text-align:right; line-height:2; z-index:10; pointer-events:none; }
+
+  #overlay { position:fixed; inset:0; background:rgba(0,0,0,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:20; gap:20px; backdrop-filter:blur(10px); }
+  #overlay.hidden { display:none; }
+  #overlay .sub { font-size:10px; letter-spacing:.3em; color:rgba(255,255,255,.4); }
+  #overlay h1 { font-size:clamp(36px,8vw,80px); font-weight:900; letter-spacing:.25em; background:linear-gradient(135deg,#50ffa0,#00c8ff); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; filter:drop-shadow(0 0 30px rgba(80,255,160,.5)); animation:glow 2s ease-in-out infinite; }
+  @keyframes glow { 0%,100%{filter:drop-shadow(0 0 30px rgba(80,255,160,.5))} 50%{filter:drop-shadow(0 0 60px rgba(80,255,160,.9))} }
+  #overlay .desc { font-size:9px; color:rgba(255,255,255,.3); text-align:center; line-height:2.2; letter-spacing:.1em; }
+  #fscore { font-size:14px; color:#50ffa0; text-shadow:0 0 20px rgba(80,255,160,.8); letter-spacing:.2em; display:none; }
+  .btn { margin-top:8px; background:transparent; border:2px solid rgba(80,255,160,.6); color:#50ffa0; font-family:'Orbitron',monospace; font-size:11px; font-weight:700; letter-spacing:.3em; padding:14px 40px; cursor:pointer; text-transform:uppercase; transition:all .2s; box-shadow:0 0 20px rgba(80,255,160,.15); }
+  .btn:hover { background:rgba(80,255,160,.15); border-color:#50ffa0; box-shadow:0 0 40px rgba(80,255,160,.4); }
+
+  #eatflash { position:fixed; inset:0; pointer-events:none; z-index:9; border:0px solid rgba(80,255,160,0); transition:border-width .05s; }
+  #eatflash.on { border-width:30px; border-color:rgba(80,255,160,.5); transition:none; }
+  #dieflash { position:fixed; inset:0; pointer-events:none; z-index:9; background:rgba(255,50,50,0); transition:background .1s; }
+  #dieflash.on { background:rgba(255,50,50,.5); transition:none; }
+
+  #pausemodal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:15; backdrop-filter:blur(6px); background:rgba(0,0,0,.5); }
+  #pausemodal.visible { display:flex; }
+  #pausebox { border:1px solid rgba(80,255,160,.3); padding:40px 60px; text-align:center; background:rgba(0,10,20,.85); box-shadow:0 0 60px rgba(80,255,160,.1); }
+  .pmtitle { font-size:32px; font-weight:900; letter-spacing:.4em; color:#fff; text-shadow:0 0 20px rgba(80,255,160,.6); margin-bottom:8px; }
+  .pmsub { font-size:9px; letter-spacing:.3em; color:rgba(255,255,255,.3); margin-bottom:28px; }
+  .pmhint { font-size:10px; letter-spacing:.15em; color:rgba(255,255,255,.5); }
+  .pmkey { display:inline-block; border:1px solid rgba(80,255,160,.5); color:#50ffa0; padding:2px 10px; border-radius:3px; margin:0 4px; font-size:10px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="stat">SCORE<strong id="score">0</strong></div>
+  <div id="spdwrap"><div id="spdlbl">SPEED</div><div id="spdbar"><div id="spdfill"></div></div></div>
+  <div class="stat" style="text-align:right">BEST<strong id="best">0</strong></div>
+</div>
+<div id="xhair"></div>
+<div id="eatflash"></div>
+<div id="dieflash"></div>
+<div id="mmwrap"><div id="mmlbl">MINIMAP</div><canvas id="mm" width="140" height="140"></canvas></div>
+<div id="ctrl">← / A — TURN LEFT<br>→ / D — TURN RIGHT<br>P / ESC — PAUSE</div>
+
+<div id="overlay">
+  <div class="sub">First Person</div>
+  <h1>SNAKE 3D</h1>
+  <p class="desc">
+    YOU RIDE THE SNAKE — CAMERA SITS JUST BEHIND THE HEAD<br>
+    STEER WITH &nbsp;<strong style="color:#50ffa0">← A</strong>&nbsp; TO TURN LEFT &nbsp;|&nbsp; <strong style="color:#50ffa0">→ D</strong>&nbsp; TO TURN RIGHT<br>
+    COLLECT THE GLOWING ORBS TO GROW &amp; SCORE<br>
+    AVOID THE WALLS AND YOUR OWN BODY<br>
+    <span style="color:rgba(255,255,255,.2);font-size:8px">P / ESC TO PAUSE &nbsp;·&nbsp; SPACE TO RESUME</span>
+  </p>
+  <div id="fscore"></div>
+  <button class="btn" id="startbtn">ENTER THE GRID</button>
+</div>
+
+<div id="pausemodal">
+  <div id="pausebox">
+    <div class="pmtitle">PAUSED</div>
+    <div class="pmsub">GAME IS ON HOLD</div>
+    <div class="pmhint">PRESS <span class="pmkey">SPACE</span> OR <span class="pmkey">ESC</span> TO CONTINUE</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const GW=22, GH=22, CELL=4, WALL_H=3;
+const STEP_MS = 260; // ms between grid steps
+
+// ── RENDERER ──────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.8;
+
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x001828,0.006);
+scene.background=new THREE.Color(0x001828);
+
+const cam=new THREE.PerspectiveCamera(80,innerWidth/innerHeight,0.1,300);
+addEventListener('resize',()=>{ renderer.setSize(innerWidth,innerHeight); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); });
+
+// ── LIGHTS ────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x2a4a5a,4));
+const sun=new THREE.DirectionalLight(0xffffff,1.2);
+sun.position.set(20,40,20); sun.castShadow=true; scene.add(sun);
+for(let i=0;i<4;i++){
+  const pl=new THREE.PointLight(0x4488ff,2.0,80);
+  pl.position.set((Math.random()-.5)*GW*CELL,1,(Math.random()-.5)*GH*CELL);
+  scene.add(pl);
+}
+
+// ── WORLD ─────────────────────────────────────────────────
+(function(){
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(GW*CELL,GH*CELL,GW,GH),
+    new THREE.MeshStandardMaterial({color:0x050d18,metalness:.1,roughness:.9}));
+  floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+
+  const grid=new THREE.Mesh(new THREE.PlaneGeometry(GW*CELL,GH*CELL,GW,GH),
+    new THREE.MeshBasicMaterial({color:0x0a2a4a,transparent:true,opacity:.35,wireframe:true}));
+  grid.rotation.x=-Math.PI/2; grid.position.y=.01; scene.add(grid);
+
+  const wm=new THREE.MeshStandardMaterial({color:0x0a1a3a,emissive:0x001433,metalness:.5,roughness:.5});
+  const em=new THREE.MeshBasicMaterial({color:0x0055aa});
+  const hw=GW*CELL/2, hh=GH*CELL/2;
+  [{w:GW*CELL,h:WALL_H,d:.4,x:0,y:WALL_H/2,z:-hh},
+   {w:GW*CELL,h:WALL_H,d:.4,x:0,y:WALL_H/2,z:hh},
+   {w:.4,h:WALL_H,d:GH*CELL,x:-hw,y:WALL_H/2,z:0},
+   {w:.4,h:WALL_H,d:GH*CELL,x:hw,y:WALL_H/2,z:0}
+  ].forEach(p=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(p.w,p.h,p.d),wm);
+    m.position.set(p.x,p.y,p.z); m.castShadow=true; scene.add(m);
+    const e=new THREE.Mesh(new THREE.BoxGeometry(p.w,.05,p.d),em);
+    e.position.set(p.x,p.y+p.h/2,p.z); scene.add(e);
+  });
+})();
+
+// ── DIRS: 0=+X  1=-Z  2=-X  3=+Z ─────────────────────────
+const DIRS=[{x:1,z:0},{x:0,z:-1},{x:-1,z:0},{x:0,z:1}];
+
+// ── HELPERS ───────────────────────────────────────────────
+function gx2wx(gx){ return (gx-GW/2+.5)*CELL; }
+function gz2wz(gz){ return (gz-GH/2+.5)*CELL; }
+
+// ── MESH POOL ─────────────────────────────────────────────
+const segGeo=new THREE.BoxGeometry(CELL*.82,CELL*.82,CELL*.82);
+const pool=[];
+function getMesh(){
+  const m=pool.length ? pool.pop() :
+    new THREE.Mesh(segGeo, new THREE.MeshStandardMaterial({metalness:.3,roughness:.4}));
+  m.castShadow=true;
+  scene.add(m);
+  return m;
+}
+function freeMesh(m){ scene.remove(m); pool.push(m); }
+
+// ── GAME STATE ────────────────────────────────────────────
+// snake: array of {x,z} grid positions — the authoritative logic state
+// meshes: parallel array of Three.js meshes (same length as snake, always)
+// prevPos: array of {x,z} — where each segment WAS last step (for lerp)
+let snake=[], meshes=[], prevPos=[];
+let dirIdx=0, nextDir=0;
+let food={x:0,z:0};
+let score=0, best=parseInt(localStorage.getItem('s3d')||'0');
+let level=1, stepMs=STEP_MS;
+let running=false, paused=false;
+let gameTimer=null;
+
+// Smooth animation state
+let animT=0;       // 0..1, where 0=just stepped, 1=next step about to fire
+let lastNow=0;
+
+document.getElementById('best').textContent=best;
+
+function colorMeshes(){
+  const n=meshes.length;
+  meshes.forEach((m,i)=>{
+    const t=i/Math.max(n-1,1), b=1-t*.65;
+    if(i===0){
+      m.material.color.setHex(0x28b870);
+      m.material.emissive.setHex(0x0a1a14);
+      m.material.emissiveIntensity=.15;
+    } else {
+      m.material.color.setRGB(.03+.03*b, .45*b, .22*b);
+      m.material.emissive.setHex(0x030803);
+      m.material.emissiveIntensity=.05;
+    }
+  });
+}
+
+// ── FOOD ──────────────────────────────────────────────────
+let fMesh=null, fLight=null;
+function placeFood(gx,gz){
+  if(fMesh){scene.remove(fMesh);} if(fLight){scene.remove(fLight);}
+  fMesh=new THREE.Mesh(new THREE.SphereGeometry(CELL*.3,16,16),
+    new THREE.MeshStandardMaterial({color:0xff6030,emissive:0xff3010,emissiveIntensity:.8}));
+  fMesh.position.set(gx2wx(gx),CELL*.5,gz2wz(gz));
+  fMesh.castShadow=true; scene.add(fMesh);
+  fLight=new THREE.PointLight(0xff5020,2,20);
+  fLight.position.copy(fMesh.position); scene.add(fLight);
+  food={x:gx,z:gz};
+}
+function spawnFood(){
+  let fx,fz;
+  do{ fx=Math.floor(Math.random()*GW); fz=Math.floor(Math.random()*GH); }
+  while(snake.some(s=>s.x===fx&&s.z===fz));
+  placeFood(fx,fz);
+}
+
+// ── INIT ──────────────────────────────────────────────────
+function init(){
+  meshes.forEach(m=>freeMesh(m));
+  snake=[]; meshes=[]; prevPos=[];
+  if(fMesh){scene.remove(fMesh);fMesh=null;}
+  if(fLight){scene.remove(fLight);fLight=null;}
+
+  const mx=Math.floor(GW/2), mz=Math.floor(GH/2);
+  snake=[{x:mx,z:mz},{x:mx-1,z:mz},{x:mx-2,z:mz}];
+  // prevPos = one step behind
+  prevPos=[{x:mx-1,z:mz},{x:mx-2,z:mz},{x:mx-3,z:mz}];
+  snake.forEach(()=>meshes.push(getMesh()));
+
+  dirIdx=0; nextDir=0;
+  score=0; level=1; stepMs=STEP_MS;
+  animT=0; lastNow=performance.now();
+
+  document.getElementById('score').textContent='0';
+  document.getElementById('spdfill').style.width='10%';
+  document.getElementById('spdfill').style.background='linear-gradient(90deg,#50ffa0,#00ffcc)';
+
+  colorMeshes();
+  spawnFood();
+}
+
+// ── GRID STEP (the original logic — unchanged from working version) ─
+function step(){
+  if(!running||paused) return;
+
+  dirIdx=nextDir;
+  const d=DIRS[dirIdx];
+  const head=snake[0];
+  const nh={x:head.x+d.x, z:head.z+d.z};
+
+  // collisions
+  if(nh.x<0||nh.x>=GW||nh.z<0||nh.z>=GH){ die(); return; }
+  for(let i=0;i<snake.length-1;i++)
+    if(snake[i].x===nh.x&&snake[i].z===nh.z){ die(); return; }
+
+  const ate=(nh.x===food.x&&nh.z===food.z);
+
+  // --- SMOOTH: snapshot current positions as "previous" before moving ---
+  prevPos=snake.map(s=>({x:s.x,z:s.z}));
+  animT=0; // restart interpolation for this step
+
+  if(ate){
+    // grow: keep tail, add new head
+    snake.unshift(nh);
+    meshes.unshift(getMesh());
+    prevPos.unshift({x:head.x,z:head.z}); // new head came from old head pos
+  } else {
+    // move: slide forward, drop tail mesh
+    freeMesh(meshes[meshes.length-1]);
+    meshes.pop();
+    snake.pop();
+    snake.unshift(nh);
+    meshes.unshift(getMesh());
+    prevPos.unshift({x:head.x,z:head.z}); // new head came from old head pos
+  }
+
+  colorMeshes();
+
+  if(ate){
+    score+=10*level;
+    document.getElementById('score').textContent=score;
+    if(score>best){ best=score; document.getElementById('best').textContent=best; localStorage.setItem('s3d',best); }
+    level=Math.floor(score/100)+1;
+    stepMs=Math.max(80,STEP_MS-(level-1)*20);
+    document.getElementById('spdfill').style.width=Math.min(90,10+(level-1)*10)+'%';
+    if(level>5) document.getElementById('spdfill').style.background='linear-gradient(90deg,#ffb020,#ff5020)';
+    spawnFood();
+    flash('eatflash',200);
+    // restart timer with new speed
+    clearInterval(gameTimer);
+    gameTimer=setInterval(step, stepMs);
+  }
+}
+
+function die(){
+  running=false;
+  clearInterval(gameTimer);
+  document.getElementById('pausemodal').classList.remove('visible');
+  flash('dieflash',400);
+  setTimeout(()=>{
+    document.getElementById('fscore').textContent='SCORE: '+score;
+    document.getElementById('fscore').style.display='block';
+    document.getElementById('startbtn').textContent='RESPAWN';
+    document.getElementById('overlay').classList.remove('hidden');
+  },600);
+}
+
+function flash(id,dur){
+  const el=document.getElementById(id);
+  el.classList.add('on');
+  setTimeout(()=>el.classList.remove('on'),dur);
+}
+
+// ── INPUT ─────────────────────────────────────────────────
+function togglePauseModal(){
+  const m=document.getElementById('pausemodal');
+  if(paused) m.classList.add('visible');
+  else m.classList.remove('visible');
+}
+
+addEventListener('keydown',e=>{
+  if(e.key==='p'||e.key==='P'||e.key==='Escape'||e.key===' '){
+    if(e.key===' ') e.preventDefault();
+    if(running){ paused=!paused; togglePauseModal(); }
+    return;
+  }
+  if(!running||paused) return;
+  if(e.key==='ArrowLeft' ||e.key==='a'||e.key==='A') nextDir=(dirIdx+1)%4;
+  if(e.key==='ArrowRight'||e.key==='d'||e.key==='D') nextDir=(dirIdx+3)%4;
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+});
+
+document.getElementById('startbtn').addEventListener('click',()=>{
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('fscore').style.display='none';
+  init();
+  running=true; paused=false;
+  document.getElementById('pausemodal').classList.remove('visible');
+  clearInterval(gameTimer);
+  gameTimer=setInterval(step, stepMs);
+  lastNow=performance.now();
+});
+
+// ── SMOOTH INTERPOLATION ──────────────────────────────────
+// animT goes 0→1 between steps purely for visual lerp.
+// It is driven by requestAnimationFrame, completely separate from the
+// setInterval logic tick. No grid logic happens here at all.
+function ease(t){ return t*t*(3-2*t); }
+
+// ── CAMERA ────────────────────────────────────────────────
+const _cp=new THREE.Vector3(), _cl=new THREE.Vector3();
+const _cpt=new THREE.Vector3(), _clt=new THREE.Vector3();
+function updateCam(et){
+  if(!snake.length) return;
+  // lerp head world pos
+  const cur=snake[0], prv=prevPos[0]||cur;
+  const hx=gx2wx(prv.x)+(gx2wx(cur.x)-gx2wx(prv.x))*et;
+  const hz=gz2wz(prv.z)+(gz2wz(cur.z)-gz2wz(prv.z))*et;
+  const d=DIRS[dirIdx];
+  _cpt.set(hx-d.x*CELL*2.8, CELL*1.7, hz-d.z*CELL*2.8);
+  _clt.set(hx+d.x*CELL*2.5, CELL*.35, hz+d.z*CELL*2.5);
+  _cp.lerp(_cpt,.15); _cl.lerp(_clt,.15);
+  cam.position.copy(_cp); cam.lookAt(_cl);
+}
+
+// ── MINIMAP ───────────────────────────────────────────────
+const mmCtx=document.getElementById('mm').getContext('2d');
+function drawMinimap(et){
+  const cw=140/GW, ch=140/GH;
+  mmCtx.fillStyle='rgba(0,5,15,.92)'; mmCtx.fillRect(0,0,140,140);
+  mmCtx.strokeStyle='rgba(0,80,160,.18)'; mmCtx.lineWidth=.5;
+  for(let x=0;x<=GW;x++){mmCtx.beginPath();mmCtx.moveTo(x*cw,0);mmCtx.lineTo(x*cw,140);mmCtx.stroke();}
+  for(let z=0;z<=GH;z++){mmCtx.beginPath();mmCtx.moveTo(0,z*ch);mmCtx.lineTo(140,z*ch);mmCtx.stroke();}
+  // food
+  mmCtx.fillStyle='#ff6030'; mmCtx.shadowColor='#ff4010'; mmCtx.shadowBlur=6;
+  mmCtx.fillRect(food.x*cw+1,food.z*ch+1,cw-2,ch-2); mmCtx.shadowBlur=0;
+  // segments back-to-front
+  for(let i=snake.length-1;i>=0;i--){
+    const cur=snake[i], prv=prevPos[i]||cur;
+    const mx=(prv.x+(cur.x-prv.x)*et+.5)*cw;
+    const mz=(prv.z+(cur.z-prv.z)*et+.5)*ch;
+    const g=Math.floor(255*(1-(i/snake.length)*.7));
+    mmCtx.fillStyle=i===0?'#50ffa0':`rgb(0,${g},${Math.floor(g*.4)})`;
+    if(i===0){mmCtx.shadowColor='#50ffa0';mmCtx.shadowBlur=8;}
+    mmCtx.fillRect(mx-cw/2+1,mz-ch/2+1,cw-2,ch-2); mmCtx.shadowBlur=0;
+  }
+  // arrow
+  const d=DIRS[dirIdx];
+  const hx=(snake[0].x+.5)*cw, hz=(snake[0].z+.5)*ch;
+  mmCtx.strokeStyle='rgba(255,255,255,.7)'; mmCtx.lineWidth=1.5;
+  mmCtx.beginPath(); mmCtx.moveTo(hx,hz); mmCtx.lineTo(hx+d.x*cw*.9,hz+d.z*ch*.9); mmCtx.stroke();
+}
+
+// ── RENDER LOOP ───────────────────────────────────────────
+let foodPhase=0;
+
+function renderLoop(now){
+  requestAnimationFrame(renderLoop);
+
+  // Advance animT purely for visuals — no game logic here
+  if(running&&!paused){
+    const dt=Math.min(now-lastNow,100);
+    animT=Math.min(animT+dt/stepMs, 1);
+  }
+  lastNow=now;
+
+  const et=ease(animT);
+
+  // Place each mesh at the lerped position between prevPos and snake
+  if(snake.length){
+    for(let i=0;i<snake.length;i++){
+      const cur=snake[i], prv=prevPos[i]||cur;
+      meshes[i].position.x=gx2wx(prv.x)+(gx2wx(cur.x)-gx2wx(prv.x))*et;
+      meshes[i].position.y=CELL*.425;
+      meshes[i].position.z=gz2wz(prv.z)+(gz2wz(cur.z)-gz2wz(prv.z))*et;
+    }
+    updateCam(et);
+    drawMinimap(et);
+  }
+
+  // Animate food
+  if(fMesh){
+    foodPhase+=.04;
+    fMesh.position.y=CELL*.5+Math.sin(foodPhase)*.3;
+    fMesh.rotation.y+=.03;
+    if(fLight){ fLight.intensity=1.5+Math.sin(foodPhase*1.5)*.5; fLight.position.copy(fMesh.position); }
+  }
+
+  renderer.render(scene,cam);
+}
+
+requestAnimationFrame(renderLoop);
+</script>
+</body>
+</html>

@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARCADE — Game Hub</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #04080f;
+    --surface: #080f1a;
+    --border: rgba(255,255,255,0.06);
+    --accent: #50ffa0;
+    --accent2: #00c8ff;
+    --text: #e8edf5;
+    --muted: rgba(232,237,245,0.35);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE TEXTURE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ── GRID BACKGROUND ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(80,255,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(80,255,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── RADIAL GLOW ── */
+  .bg-glow {
+    position: fixed;
+    top: -20%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 500px;
+    background: radial-gradient(ellipse, rgba(80,255,160,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── LAYOUT ── */
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 32px 80px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 52px 0 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 56px;
+  }
+
+  .header-eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .header-eyebrow::before {
+    content: '';
+    display: block;
+    width: 24px;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(64px, 10vw, 120px);
+    line-height: 0.9;
+    letter-spacing: 0.02em;
+    background: linear-gradient(135deg, #fff 30%, rgba(255,255,255,0.4));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .header-sub {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+  }
+
+  .game-count {
+    margin-left: auto;
+    align-self: flex-end;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    padding-bottom: 4px;
+  }
+
+  /* ── SECTION LABEL ── */
+  .section-label {
+    font-size: 9px;
+    letter-spacing: 0.35em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── GAMES GRID ── */
+  .games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 24px;
+  }
+
+  /* ── GAME CARD ── */
+  .game-card {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+    transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+    cursor: pointer;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .game-card:hover {
+    border-color: rgba(80,255,160,0.4);
+    transform: translateY(-4px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 40px rgba(80,255,160,0.08);
+  }
+
+  .game-card:hover .card-arrow {
+    transform: translate(3px, -3px);
+    opacity: 1;
+  }
+
+  .game-card:hover .preview-overlay {
+    opacity: 1;
+  }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(24px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  /* ── CARD PREVIEW (screenshot area) ── */
+  .card-preview {
+    width: 100%;
+    aspect-ratio: 16/9;
+    position: relative;
+    overflow: hidden;
+    background: #020810;
+  }
+
+  .card-preview svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .preview-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(80,255,160,0.08), rgba(0,200,255,0.05));
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  /* ── CARD BODY ── */
+  .card-body {
+    padding: 20px 22px 22px;
+    border-top: 1px solid var(--border);
+  }
+
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .card-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    color: #fff;
+  }
+
+  .card-arrow {
+    font-size: 18px;
+    color: var(--accent);
+    opacity: 0.5;
+    transition: transform 0.2s, opacity 0.2s;
+    line-height: 1;
+    margin-top: 4px;
+  }
+
+  .card-desc {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.7;
+    letter-spacing: 0.05em;
+    margin-bottom: 16px;
+  }
+
+  .card-tags {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    font-size: 8px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 1px;
+    color: var(--muted);
+  }
+
+  .tag.accent {
+    border-color: rgba(80,255,160,0.3);
+    color: var(--accent);
+  }
+
+  /* ── COMING SOON CARD ── */
+  .game-card.soon {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .game-card.soon .card-preview {
+    background: #030810;
+  }
+
+  .soon-label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 9px;
+    letter-spacing: 0.4em;
+    color: var(--muted);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    margin-top: 80px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.15);
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+
+<div class="page">
+
+  <header>
+    <div class="header-eyebrow">Personal Collection</div>
+    <div style="display:flex;width:100%;align-items:flex-end;">
+      <div>
+        <h1>ARCADE</h1>
+        <p class="header-sub">A growing collection of games — built from scratch</p>
+      </div>
+      <div class="game-count">2 GAMES AVAILABLE</div>
+    </div>
+  </header>
+
+  <div class="section-label">Available Now</div>
+
+  <div class="games-grid">
+
+    <!-- ── SNAKE 3D ── -->
+    <a class="game-card" href="snake.html">
+      <div class="card-preview">
+        <!-- SVG screenshot of the Snake 3D game -->
+        <svg viewBox="0 0 480 270" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="roomglow" cx="50%" cy="40%" r="60%">
+              <stop offset="0%" stop-color="#001828"/>
+              <stop offset="100%" stop-color="#020c12"/>
+            </radialGradient>
+            <radialGradient id="foodglow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff8050" stop-opacity="1"/>
+              <stop offset="100%" stop-color="#ff4010" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="headglow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#28b870" stop-opacity="0.6"/>
+              <stop offset="100%" stop-color="#28b870" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="floorgrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#051520"/>
+              <stop offset="100%" stop-color="#020c12"/>
+            </linearGradient>
+            <filter id="bloom">
+              <feGaussianBlur stdDeviation="2.5" result="blur"/>
+              <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+            </filter>
+            <filter id="softbloom">
+              <feGaussianBlur stdDeviation="4" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+
+          <!-- Background -->
+          <rect width="480" height="270" fill="url(#roomglow)"/>
+
+          <!-- Grid floor (perspective) -->
+          <g opacity="0.4" stroke="#0a3a5a" stroke-width="0.5">
+            <!-- horizontal lines receding to vanishing point -->
+            <line x1="0" y1="270" x2="480" y2="270"/>
+            <line x1="30" y1="230" x2="450" y2="230"/>
+            <line x1="70" y1="200" x2="410" y2="200"/>
+            <line x1="100" y1="178" x2="380" y2="178"/>
+            <line x1="125" y1="162" x2="355" y2="162"/>
+            <line x1="145" y1="150" x2="335" y2="150"/>
+            <line x1="160" y1="141" x2="320" y2="141"/>
+            <line x1="173" y1="134" x2="307" y2="134"/>
+            <!-- vertical lines radiating from vanishing point (240, 100) -->
+            <line x1="240" y1="100" x2="0"   y2="270"/>
+            <line x1="240" y1="100" x2="60"  y2="270"/>
+            <line x1="240" y1="100" x2="120" y2="270"/>
+            <line x1="240" y1="100" x2="180" y2="270"/>
+            <line x1="240" y1="100" x2="240" y2="270"/>
+            <line x1="240" y1="100" x2="300" y2="270"/>
+            <line x1="240" y1="100" x2="360" y2="270"/>
+            <line x1="240" y1="100" x2="420" y2="270"/>
+            <line x1="240" y1="100" x2="480" y2="270"/>
+          </g>
+
+          <!-- Walls -->
+          <!-- Left wall -->
+          <polygon points="0,0 0,270 30,230 160,141" fill="#030e1a" stroke="#0a2a40" stroke-width="0.5"/>
+          <!-- Right wall -->
+          <polygon points="480,0 480,270 450,230 320,141" fill="#030e1a" stroke="#0a2a40" stroke-width="0.5"/>
+          <!-- Ceiling/top -->
+          <polygon points="0,0 480,0 320,141 160,141" fill="#040f1c" stroke="#0a2a40" stroke-width="0.5"/>
+
+          <!-- Wall top glow edges -->
+          <line x1="0" y1="0" x2="160" y2="141" stroke="#0055aa" stroke-width="1" opacity="0.6"/>
+          <line x1="480" y1="0" x2="320" y2="141" stroke="#0055aa" stroke-width="1" opacity="0.6"/>
+          <line x1="0" y1="0" x2="480" y2="0" stroke="#0055aa" stroke-width="1" opacity="0.6"/>
+
+          <!-- Snake body segments (perspective, coming from distance) -->
+          <!-- Far segments (small, faded) -->
+          <rect x="224" y="128" width="12" height="12" rx="1" fill="#0d4a28" opacity="0.4"/>
+          <rect x="220" y="138" width="14" height="14" rx="1" fill="#0e5530" opacity="0.5"/>
+          <rect x="215" y="150" width="16" height="16" rx="1" fill="#10602f" opacity="0.55"/>
+          <rect x="210" y="165" width="19" height="19" rx="1" fill="#126e32" opacity="0.6"/>
+          <rect x="203" y="183" width="23" height="23" rx="1" fill="#158038" opacity="0.65"/>
+          <!-- Mid segments -->
+          <rect x="192" y="205" width="28" height="26" rx="1" fill="#189040" opacity="0.75"/>
+          <!-- Close segment -->
+          <rect x="176" y="228" width="36" height="32" rx="1" fill="#1ca848" opacity="0.85"/>
+
+          <!-- Snake head (close, large, bright) -->
+          <rect x="154" y="232" width="46" height="42" rx="2" fill="#28b870"/>
+          <!-- Head glow -->
+          <ellipse cx="177" cy="253" rx="40" ry="30" fill="url(#headglow)" opacity="0.5" filter="url(#softbloom)"/>
+          <!-- Head eyes -->
+          <rect x="163" y="240" width="6" height="6" rx="1" fill="#050d10"/>
+          <rect x="185" y="240" width="6" height="6" rx="1" fill="#050d10"/>
+
+          <!-- Food orb (off to the right, glowing) -->
+          <circle cx="340" cy="195" r="12" fill="url(#foodglow)" filter="url(#softbloom)"/>
+          <circle cx="340" cy="195" r="8" fill="#ff6030"/>
+          <circle cx="340" cy="195" r="4" fill="#ffb090"/>
+
+          <!-- HUD elements (overlaid) -->
+          <!-- Score -->
+          <text x="16" y="22" font-family="monospace" font-size="8" fill="rgba(255,255,255,0.3)" letter-spacing="2">SCORE</text>
+          <text x="16" y="36" font-family="monospace" font-size="14" font-weight="bold" fill="white" letter-spacing="1">120</text>
+          <!-- Best -->
+          <text x="448" y="22" font-family="monospace" font-size="8" fill="rgba(255,255,255,0.3)" letter-spacing="2" text-anchor="end">BEST</text>
+          <text x="464" y="36" font-family="monospace" font-size="14" font-weight="bold" fill="white" letter-spacing="1" text-anchor="end">340</text>
+
+          <!-- Minimap (bottom left) -->
+          <rect x="12" y="198" width="60" height="60" rx="2" fill="rgba(0,5,15,0.85)" stroke="rgba(80,255,160,0.25)" stroke-width="0.75"/>
+          <!-- Minimap grid -->
+          <g stroke="rgba(0,80,160,0.2)" stroke-width="0.3">
+            <line x1="22" y1="198" x2="22" y2="258"/><line x1="32" y1="198" x2="32" y2="258"/>
+            <line x1="42" y1="198" x2="42" y2="258"/><line x1="52" y1="198" x2="52" y2="258"/>
+            <line x1="62" y1="198" x2="62" y2="258"/>
+            <line x1="12" y1="208" x2="72" y2="208"/><line x1="12" y1="218" x2="72" y2="218"/>
+            <line x1="12" y1="228" x2="72" y2="228"/><line x1="12" y1="238" x2="72" y2="238"/>
+            <line x1="12" y1="248" x2="72" y2="248"/>
+          </g>
+          <!-- Minimap snake -->
+          <rect x="33" y="229" width="8" height="8" rx="0.5" fill="#50ffa0" opacity="0.9"/>
+          <rect x="23" y="229" width="8" height="8" rx="0.5" fill="#30aa60" opacity="0.7"/>
+          <rect x="13" y="229" width="8" height="8" rx="0.5" fill="#208040" opacity="0.5"/>
+          <!-- Minimap food -->
+          <rect x="53" y="219" width="8" height="8" rx="0.5" fill="#ff6030" opacity="0.8"/>
+          <!-- Minimap label -->
+          <text x="42" y="194" font-family="monospace" font-size="5" fill="rgba(255,255,255,0.25)" text-anchor="middle" letter-spacing="1">MINIMAP</text>
+
+          <!-- Crosshair -->
+          <line x1="240" y1="127" x2="240" y2="137" stroke="rgba(255,255,255,0.4)" stroke-width="1.2"/>
+          <line x1="235" y1="132" x2="245" y2="132" stroke="rgba(255,255,255,0.4)" stroke-width="1.2"/>
+
+          <!-- Subtle vignette -->
+          <radialGradient id="vignette" cx="50%" cy="50%" r="70%">
+            <stop offset="0%" stop-color="transparent"/>
+            <stop offset="100%" stop-color="rgba(0,0,0,0.7)"/>
+          </radialGradient>
+          <rect width="480" height="270" fill="url(#vignette)"/>
+
+          <!-- SNAKE 3D label watermark -->
+          <text x="240" y="118" font-family="monospace" font-size="7" fill="rgba(80,255,160,0.2)" text-anchor="middle" letter-spacing="4">SNAKE 3D</text>
+        </svg>
+        <div class="preview-overlay"></div>
+      </div>
+
+      <div class="card-body">
+        <div class="card-top">
+          <div class="card-title">SNAKE 3D</div>
+          <div class="card-arrow">↗</div>
+        </div>
+        <p class="card-desc">First-person snake game. You ride the snake's head through a 3D arena — steer, grow, and don't look back.</p>
+        <div class="card-tags">
+          <span class="tag accent">3D</span>
+          <span class="tag">First Person</span>
+          <span class="tag">Arcade</span>
+          <span class="tag">Keyboard</span>
+        </div>
+      </div>
+    </a>
+
+    <!-- ── COMING SOON CARDS ── -->
+    <a class="game-card" href="asteroids.html" style="animation-delay:.15s">
+      <div class="card-preview">
+        <svg viewBox="0 0 480 270" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="sbg" cx="50%" cy="50%" r="70%">
+              <stop offset="0%" stop-color="#000c1a"/>
+              <stop offset="100%" stop-color="#000308"/>
+            </radialGradient>
+            <radialGradient id="englow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(100,180,255,0.7)"/>
+              <stop offset="100%" stop-color="transparent"/>
+            </radialGradient>
+            <radialGradient id="blastA" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="25%" stop-color="#64c8ff"/>
+              <stop offset="100%" stop-color="transparent"/>
+            </radialGradient>
+            <radialGradient id="blastB" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="25%" stop-color="#ffcc44"/>
+              <stop offset="100%" stop-color="transparent"/>
+            </radialGradient>
+            <filter id="fg">
+              <feGaussianBlur stdDeviation="2.5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <radialGradient id="vigA" cx="50%" cy="50%" r="70%">
+              <stop offset="0%" stop-color="transparent"/>
+              <stop offset="100%" stop-color="rgba(0,0,0,0.6)"/>
+            </radialGradient>
+          </defs>
+
+          <!-- Background -->
+          <rect width="480" height="270" fill="url(#sbg)"/>
+
+          <!-- Star streaks (motion blur effect) -->
+          <g stroke="white" stroke-linecap="round" opacity="0.5">
+            <line x1="60"  y1="20"  x2="60"  y2="35"  stroke-width="0.6"/>
+            <line x1="140" y1="8"   x2="140" y2="18"  stroke-width="0.5"/>
+            <line x1="210" y1="30"  x2="210" y2="48"  stroke-width="0.7"/>
+            <line x1="310" y1="15"  x2="310" y2="28"  stroke-width="0.5"/>
+            <line x1="390" y1="40"  x2="390" y2="55"  stroke-width="0.6"/>
+            <line x1="440" y1="12"  x2="440" y2="22"  stroke-width="0.5"/>
+            <line x1="30"  y1="90"  x2="30"  y2="108" stroke-width="0.6"/>
+            <line x1="100" y1="70"  x2="100" y2="85"  stroke-width="0.5"/>
+            <line x1="170" y1="110" x2="170" y2="128" stroke-width="0.7"/>
+            <line x1="420" y1="80"  x2="420" y2="95"  stroke-width="0.5"/>
+            <line x1="460" y1="130" x2="460" y2="148" stroke-width="0.6"/>
+            <line x1="20"  y1="160" x2="20"  y2="175" stroke-width="0.5"/>
+            <line x1="80"  y1="190" x2="80"  y2="204" stroke-width="0.6"/>
+            <line x1="380" y1="170" x2="380" y2="186" stroke-width="0.5"/>
+            <line x1="455" y1="200" x2="455" y2="214" stroke-width="0.6"/>
+          </g>
+          <!-- Static stars -->
+          <g fill="white">
+            <circle cx="45"  cy="55"  r="0.7" opacity="0.6"/>
+            <circle cx="260" cy="22"  r="0.9" opacity="0.7"/>
+            <circle cx="350" cy="60"  r="0.6" opacity="0.5"/>
+            <circle cx="130" cy="140" r="0.8" opacity="0.6"/>
+            <circle cx="295" cy="95"  r="0.7" opacity="0.5"/>
+            <circle cx="475" cy="70"  r="0.6" opacity="0.6"/>
+            <circle cx="15"  cy="130" r="0.8" opacity="0.5"/>
+            <circle cx="335" cy="150" r="0.7" opacity="0.6"/>
+          </g>
+
+          <!-- Asteroid 1 — large, top-center, coming close (big) -->
+          <g transform="translate(200,85)">
+            <polygon points="0,-38 22,-28 38,-8 32,18 14,34 -14,36 -34,20 -36,-8 -20,-32" fill="#7a8a9a" stroke="#5a6a7a" stroke-width="1"/>
+            <polygon points="0,-38 12,-20 22,-28" fill="#6a7a8a"/>
+            <polygon points="38,-8 22,-28 30,4" fill="#8a9aaa"/>
+            <polygon points="32,18 14,34 20,8" fill="#697888"/>
+            <polygon points="-14,36 -34,20 -10,18" fill="#7a8898"/>
+          </g>
+
+          <!-- Asteroid 2 — medium, right side -->
+          <g transform="translate(370,130)">
+            <polygon points="0,-22 14,-16 20,-4 16,12 4,20 -10,18 -20,8 -18,-10 -8,-20" fill="#8a9aaa" stroke="#6a7a8a" stroke-width="0.8"/>
+            <polygon points="0,-22 10,-12 14,-16" fill="#7a8a9a"/>
+            <polygon points="20,-4 16,12 12,2" fill="#9aaabc"/>
+          </g>
+
+          <!-- Asteroid 3 — small, left, being hit -->
+          <g transform="translate(95,145)" opacity="0.8">
+            <polygon points="0,-14 9,-9 12,0 8,10 0,13 -9,10 -12,0 -8,-10" fill="#8899aa" stroke="#6a7a8a" stroke-width="0.7"/>
+          </g>
+          <!-- Explosion on asteroid 3 -->
+          <circle cx="95" cy="145" r="20" fill="url(#blastA)" opacity="0.85" filter="url(#fg)"/>
+          <circle cx="95" cy="145" r="8"  fill="white" opacity="0.5"/>
+          <!-- Fragments flying out -->
+          <polygon points="72,122 78,116 82,124" fill="#8899aa" opacity="0.9"/>
+          <polygon points="110,120 118,115 114,126" fill="#7a8a9a" opacity="0.8"/>
+          <polygon points="115,162 122,158 120,168" fill="#8a9aaa" opacity="0.7"/>
+          <polygon points="68,163 74,170 64,170" fill="#7a8a9a" opacity="0.7"/>
+
+          <!-- Bullet trail toward exploding asteroid -->
+          <line x1="240" y1="235" x2="108" y2="150" stroke="#64c8ff" stroke-width="2.5" opacity="0.9" filter="url(#fg)"/>
+          <line x1="240" y1="235" x2="110" y2="152" stroke="white" stroke-width="0.8" opacity="0.5"/>
+
+          <!-- Second bullet (toward large asteroid) -->
+          <line x1="240" y1="235" x2="205" y2="110" stroke="#64c8ff" stroke-width="2" opacity="0.6" filter="url(#fg)"/>
+
+          <!-- Cockpit frame bottom -->
+          <path d="M0,270 L0,225 Q240,250 480,225 L480,270 Z" fill="rgba(4,12,26,0.92)"/>
+          <path d="M0,225 Q240,250 480,225" fill="none" stroke="rgba(100,200,255,0.18)" stroke-width="1.5"/>
+          <path d="M0,270 L0,185 L58,228 L58,270 Z" fill="rgba(3,10,22,0.82)"/>
+          <path d="M480,270 L480,185 L422,228 L422,270 Z" fill="rgba(3,10,22,0.82)"/>
+
+          <!-- Ship body -->
+          <polygon points="240,215 248,232 240,229 232,232" fill="#3388cc"/>
+          <!-- Left wing -->
+          <polygon points="232,232 210,238 218,228" fill="#225588"/>
+          <!-- Right wing -->
+          <polygon points="248,232 270,238 262,228" fill="#225588"/>
+          <!-- Engine glow -->
+          <ellipse cx="240" cy="237" rx="14" ry="6" fill="url(#englow)" filter="url(#fg)"/>
+          <ellipse cx="240" cy="235" rx="5"  ry="3" fill="#88aaff" opacity="0.8"/>
+
+          <!-- Reticle -->
+          <g transform="translate(240,135)" stroke="rgba(100,200,255,0.5)" stroke-width="1" fill="none">
+            <circle r="16" stroke-dasharray="3 6"/>
+            <circle r="3.5" stroke-width="0.8"/>
+            <line x1="-26" y1="0" x2="-18" y2="0"/>
+            <line x1="18"  y1="0" x2="26"  y2="0"/>
+            <line x1="0" y1="-26" x2="0" y2="-18"/>
+            <line x1="0" y1="18"  x2="0" y2="26"/>
+          </g>
+
+          <!-- HUD -->
+          <text x="16"  y="20" font-family="monospace" font-size="7" fill="rgba(255,255,255,0.3)" letter-spacing="2">SCORE</text>
+          <text x="16"  y="33" font-family="monospace" font-size="13" font-weight="bold" fill="white">3200</text>
+          <text x="240" y="20" font-family="monospace" font-size="7" fill="rgba(255,255,255,0.3)" letter-spacing="2" text-anchor="middle">WAVE</text>
+          <text x="240" y="33" font-family="monospace" font-size="13" font-weight="bold" fill="white" text-anchor="middle">2</text>
+          <text x="464" y="20" font-family="monospace" font-size="7" fill="rgba(255,255,255,0.3)" letter-spacing="2" text-anchor="end">BEST</text>
+          <text x="464" y="33" font-family="monospace" font-size="13" font-weight="bold" fill="white" text-anchor="end">6800</text>
+
+          <!-- Heat bar -->
+          <text x="240" y="258" font-family="monospace" font-size="6" fill="rgba(255,255,255,0.25)" text-anchor="middle" letter-spacing="2">CANNON HEAT</text>
+          <rect x="180" y="261" width="120" height="3" rx="1.5" fill="rgba(255,255,255,0.08)"/>
+          <rect x="180" y="261" width="45"  height="3" rx="1.5" fill="#00c8ff"/>
+
+          <!-- Vignette -->
+          <rect width="480" height="270" fill="url(#vigA)"/>
+        </svg>
+        <div class="preview-overlay"></div>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="card-title">ASTEROIDS 3D</div>
+          <div class="card-arrow">↗</div>
+        </div>
+        <p class="card-desc">On-rails space shooter. Asteroids fly straight at you — dodge in all directions, blast them apart, survive the waves.</p>
+        <div class="card-tags">
+          <span class="tag accent">3D</span>
+          <span class="tag">Shooter</span>
+          <span class="tag">Waves</span>
+          <span class="tag">Keyboard</span>
+        </div>
+      </div>
+    </a>
+
+    <div class="game-card soon" style="animation-delay:.3s">
+      <div class="card-preview">
+        <div class="soon-label">Coming Soon</div>
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <div class="card-title" style="color:rgba(255,255,255,0.3)">???</div>
+        </div>
+        <p class="card-desc" style="opacity:0.5">Next game coming soon...</p>
+        <div class="card-tags"><span class="tag">Unreleased</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    <span>ARCADE — PERSONAL GAME COLLECTION</span>
+    <span>BUILT WITH CLAUDE</span>
+  </footer>
+
+</div>
+
+</body>
+</html>
